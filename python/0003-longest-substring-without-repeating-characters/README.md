@@ -28,7 +28,7 @@ class Solution:
         pass
 ```
 
-No structural types, imports, or fixtures are required by the practice source. Return an integer length, not the substring itself. The input string is immutable.
+The block above shows the original practice signature. `solution.py` now contains a set-based sliding-window implementation. No structural types, imports, or fixtures are required. Return an integer length, not the substring itself. The input string is immutable.
 
 ## Run tests
 
@@ -40,7 +40,7 @@ python3 -m unittest -v
 
 Run discovery from this problem directory so `from solution import Solution` imports this problem's practice source rather than another problem's `solution.py`.
 
-The practice method is intentionally empty. Tests will fail with `None` instead of the expected integer until you implement it; these are behavioral failures, not expected-failure or skipped tests.
+The original practice method contained only `pass`, so its tests failed with `None` instead of the expected integer. The current implementation passes all 19 named cases.
 
 The 19 named cases cover all three published examples, empty and single-character strings, all-distinct characters, adjacent and nonadjacent repeats, overlapping candidates, longest substrings at either end, case sensitivity, spaces, mixed letters/digits/symbols, and the 50,000-character upper boundary. Each case uses a fresh `Solution` instance.
 
@@ -78,6 +78,42 @@ Let `n = len(s)` and let `Sigma` be the number of possible distinct input charac
 - **Time:** Expected `O(n)` with constant-time dictionary operations; each character is processed once.
 - **Auxiliary space:** `O(min(n, Sigma))` for the last-seen dictionary. For a fixed character alphabet, this is bounded independently of `n`.
 - **Output space:** `O(1)` for the returned integer. No substring is copied, no sorting or recursion is used, and the input is not mutated.
+
+### Comparison with `solution.py`
+
+The current set-based implementation is correct and has the same asymptotic complexity as the dictionary-based standard solution above. Neither implementation mutates the input.
+
+| Aspect | Current implementation: sliding window + set | Standard implementation: last-seen dictionary |
+| --- | --- | --- |
+| Stored information | Characters currently in the window | Latest index of every character seen |
+| Duplicate handling | Remove characters from the left until the duplicate is gone | Jump `left` directly past the previous occurrence |
+| Expected time | `O(n)` | `O(n)` |
+| Auxiliary space | `O(min(n, Sigma))` | `O(min(n, Sigma))` |
+
+#### Why the current implementation works
+
+At the beginning of each loop iteration, `char_set` contains exactly the distinct characters in `s[left:right]`, and `cur_len == right - left`. Here, `right` is the next character to process, not an included endpoint.
+
+If `s[right]` is absent from the set, adding it preserves uniqueness; the implementation updates the best length and advances `right`. Otherwise, it removes `s[left]` and advances `left`, leaving `right` unchanged. Repeating this removal eventually removes the previous occurrence of `s[right]`, allowing the new character to enter the window. This retains the longest valid substring ending at each processed position, so the maximum is correct.
+
+The `while` loop is not quadratic: each character enters the set once and leaves at most once. Both pointers move only forward, giving expected linear total work with constant-time set operations.
+
+For `"abba"`, when processing the second `"b"`, the current implementation removes `"a"`, then the first `"b"`, before adding the second `"b"`. The standard implementation jumps `left` from `0` to `2`. Both preserve the same valid window. The dictionary avoids individual removals but retains entries for characters outside the current window; neither approach is universally faster without benchmarking. The set-based approach is also a conventional standard solution.
+
+#### Optional simplification
+
+`cur_len` duplicates information already available from the pointers. Removing it and its increment/decrement operations reduces the state that must stay synchronized. In the successful-add branch, calculate the candidate length **before incrementing `right`**:
+
+```python
+max_len = max(max_len, right - left + 1)
+```
+
+This is a maintainability suggestion, not a correctness fix. The implementation was left unchanged during review.
+
+#### Observed verification
+
+- The current implementation passed all 19 existing named cases using `python3 -m unittest -v`.
+- Both implementations matched an independent brute-force check that enumerated all contiguous substrings for 3,280 input strings over the alphabet `"ab "`, covering lengths 0 through 7. The expected answers came from the substring contract, not either implementation.
 
 ### Statement and API sources
 
